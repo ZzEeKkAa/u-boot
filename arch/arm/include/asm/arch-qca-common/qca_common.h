@@ -119,7 +119,9 @@ int is_secondary_core_off(unsigned int cpuid);
 int smem_read_cpu_count(void);
 int get_soc_hw_version(void);
 int is_atf_enabled(void);
-
+#if defined(CONFIG_MISC_INIT_R)
+int check_button_events(char *event);
+#endif
 struct dumpinfo_t{
 	char name[16]; /* use only file name in 8.3 format */
 	uint32_t start;

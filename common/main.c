@@ -12,6 +12,7 @@
 #include <cli.h>
 #include <console.h>
 #include <version.h>
+#include <asm/arch-qca-common/scm.h>
 
 DECLARE_GLOBAL_DATA_PTR;
 
@@ -57,6 +58,7 @@ static void run_preboot_environment_command(void)
 void main_loop(void)
 {
 	const char *s;
+	int is_sec = is_sec_boot_enabled();
 
 	bootstage_mark_name(BOOTSTAGE_ID_MAIN_LOOP, "main_loop");
 
@@ -82,6 +84,12 @@ void main_loop(void)
 	s = bootdelay_process();
 	if (cli_process_fdt(&s))
 		cli_secure_boot_cmd(s);
+
+	if (is_sec && strncmp(s, "bootipq", 7)) {
+		printf("Invalid boot command found, boot with bootipq forcibly\n");
+		s = "bootipq";
+	}
+
 
 	autoboot_command(s);
 

@@ -1269,9 +1269,7 @@ static int qca_wdt_write_crashdump_data(
 		return -EINVAL;
 	}
 
-	/* Start writing cpu context and uname in flash */
-	required_size = CONFIG_CPU_CONTEXT_DUMP_SIZE +
-				crashdump_data->uname_length;
+	required_size = crashdump_data->log_buf_len;
 
 	ret = crashdump_flash_write_init(crashdump_cnxt,
 			crashdump_offset,
@@ -1281,13 +1279,8 @@ static int qca_wdt_write_crashdump_data(
 		return ret;
 
 	ret = crashdump_flash_write(crashdump_cnxt,
-			crashdump_data->cpu_context,
-			CONFIG_CPU_CONTEXT_DUMP_SIZE);
-
-	if (!ret)
-		ret = crashdump_flash_write(crashdump_cnxt,
-			crashdump_data->uname,
-			crashdump_data->uname_length);
+			crashdump_data->log_buf,
+			crashdump_data->log_buf_len);
 
 	if (!ret)
 		ret = crashdump_flash_write_deinit(crashdump_cnxt);

@@ -74,12 +74,14 @@
 
 	};
 
+#if 0
 	nand: nand-controller@79B0000 {
 		#address-cells = <1>;
 		#size-cells = <0>;
 		compatible = "qcom,qpic-nand.1.5.20";
 		reg = <0x79B0000 0x10000>;
 	};
+#endif
 
 	xhci@8a00000 {
 		compatible = "qca,dwc3-ipq";
@@ -95,6 +97,7 @@
 		reg = <0x8c00000 0xcd00>;
 	};
 
+#if 0
 	i2c0: i2c@78b6000 {
 		compatible = "qcom,qup-i2c";
 		#address-cells = <1>;
@@ -121,6 +124,7 @@
 
 		};
 	};
+#endif
 
 	pci@20000000 {
 		compatible = "qcom,ipq807x-pcie";

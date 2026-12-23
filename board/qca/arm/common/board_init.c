@@ -533,6 +533,50 @@ void report_l2err(u32 l2esr)
                 printf("L2 master port LDREX received Normal OK response\n");
 }
 #endif
+int check_button_events(char *event)
+{
+	char event_node[32];
+	int gpio_cnt;
+	int gpio_node;
+	int *gpio;
+	int res = -1;
+	int i;
+
+	sprintf(event_node, "/button_event/%s", event);
+	gpio_node = fdt_path_offset(gd->fdt_blob, event_node);
+	if (gpio_node > 0)
+	{
+		gpio_cnt = fdtdec_get_uint(gd->fdt_blob, gpio_node, "gpio_cnt", -1);
+		if (gpio_cnt > 0)
+		{
+			gpio = malloc(gpio_cnt*sizeof(int));
+			res = fdtdec_get_int_array(gd->fdt_blob, gpio_node, "gpio", (u32 *)gpio, gpio_cnt);
+			for (i = 0; i < gpio_cnt; i++)
+			{
+				res += gpio_get_value(gpio[i]);
+			}
+			free(gpio);
+		}
+	}
+
+	return res;
+}
+
+static void board_button_init(void)
+{
+	int gpio_node;
+
+	gpio_node = fdt_path_offset(gd->fdt_blob, "/buttons/button_gpio");
+	if (gpio_node >= 0) {
+		qca_gpio_init(gpio_node);
+	}
+}
+
+int misc_init_r(void)
+{
+	board_button_init();
+	return 0;
+}
 
 __weak void clear_l2cache_err(void)
 {

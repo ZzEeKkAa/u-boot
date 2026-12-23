@@ -13,3 +13,5 @@ endif
 obj-y += fdt_fixup.o
 obj-y += ethaddr.o
 obj-$(CONFIG_QCA_APPSBL_DLOAD) += crashdump.o
+
+obj-y += cmd_ramboot.o arc_rsa_verify.o

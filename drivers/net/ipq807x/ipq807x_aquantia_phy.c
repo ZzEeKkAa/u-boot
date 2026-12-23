@@ -161,6 +161,7 @@ void aquantia_phy_restart_autoneg(u32 phy_id)
 	aq_phy_reg_write(0x0, phy_id, AQUANTIA_REG_ADDRESS(AQUANTIA_MMD_AUTONEG,
 		AQUANTIA_AUTONEG_STANDARD_CONTROL1),
 		phy_data | AQUANTIA_CTRL_RESTART_AUTONEGOTIATION);
+	printf("AQU PHY restart autoneg\n");
 }
 
 int ipq_qca_aquantia_phy_init(struct phy_ops **ops, u32 phy_id)
@@ -199,6 +200,7 @@ int ipq_qca_aquantia_phy_init(struct phy_ops **ops, u32 phy_id)
 	phy_data |= AQUANTIA_AUTO_AND_ALARMS_INTR_MASK;
 	aq_phy_reg_write(0x0, phy_id, AQUANTIA_REG_ADDRESS(AQUANTIA_MMD_GLOABLE_REGISTERS,
 			AQUANTIA_GLOBAL_INTR_VENDOR_MASK), phy_data);
+
 	return 0;
 }
 

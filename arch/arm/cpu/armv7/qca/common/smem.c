@@ -630,6 +630,19 @@ unsigned int get_rootfs_active_partition(void)
 
 	return 0; /* alt partition not available */
 }
+unsigned int get_kernel_active_partition(void)
+{
+	int i;
+
+	for (i = 0; i < qca_smem_bootconfig_info.numaltpart; i++) {
+		if (strncmp("0:HLOS", qca_smem_bootconfig_info.per_part_entry[i].name,
+			     ALT_PART_NAME_LENGTH) == 0) {
+			return qca_smem_bootconfig_info.per_part_entry[i].primaryboot;
+		}
+	}
+
+	return 0; 
+}
 #ifdef CONFIG_CMD_NAND
 /*
  * get nand block size by device id.

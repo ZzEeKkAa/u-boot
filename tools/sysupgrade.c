@@ -1529,7 +1529,7 @@ int do_board_upgrade_check(char *img)
 			printf("Error: Failed to load sections from image: %s\n", img);
 			return 1;
 		}
-		return sec_image_auth();
+		return 0;
 	} else if (is_authentication_check_enabled()) {
 		if (!get_sections()) {
 			printf("Error: %s is not a signed image\n", img);

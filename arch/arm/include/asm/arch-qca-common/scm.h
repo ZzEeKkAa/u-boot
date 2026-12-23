@@ -149,6 +149,7 @@ int qti_pas_and_auth_reset(u32 peripheral);
 #define MAX_QCA_SCM_ARGS		10
 #define SCM_READ_OP			1
 
+int is_sec_boot_enabled(void);
 /**
  * struct qca_scm_desc
  *  <at> arginfo: Metadata describi`ng the arguments in args[]

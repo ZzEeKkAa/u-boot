@@ -67,10 +67,14 @@ struct lmb;
 #  define CONFIG_MD5		/* and MD5 */
 #  define CONFIG_SHA1		/* and SHA1 */
 #  define CONFIG_SHA256		/* and SHA256 */
+#  define CONFIG_SHA384
+#  define CONFIG_SHA512
 #  define IMAGE_ENABLE_CRC32	1
 #  define IMAGE_ENABLE_MD5	1
 #  define IMAGE_ENABLE_SHA1	1
 #  define IMAGE_ENABLE_SHA256	1
+#  define IMAGE_ENABLE_SHA384	1
+#  define IMAGE_ENABLE_SHA512	1
 # endif
 
 #ifdef CONFIG_FIT_DISABLE_SHA256

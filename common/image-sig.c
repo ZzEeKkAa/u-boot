@@ -60,8 +60,31 @@ struct checksum_algo checksum_algos[] = {
 #endif
 		hash_calculate,
 		padding_sha256_rsa4096,
-	}
-
+	},
+#ifdef CONFIG_SHA384
+	{
+		"sha384",
+		SHA384_SUM_LEN,
+		RSA2048_BYTES,
+#if IMAGE_ENABLE_SIGN
+		EVP_sha384,
+#endif
+		hash_calculate,
+		NULL,
+	},
+#endif
+#ifdef CONFIG_SHA512
+	{
+		"sha512",
+		SHA512_SUM_LEN,
+		RSA2048_BYTES,
+#if IMAGE_ENABLE_SIGN
+		EVP_sha512,
+#endif
+		hash_calculate,
+		NULL,
+	},
+#endif
 };
 
 struct image_sig_algo image_sig_algos[] = {

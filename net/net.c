@@ -394,7 +394,7 @@ void net_init(void)
 int net_loop(enum proto_t protocol)
 {
 	int ret = -EINVAL;
-
+	int retry = 0;
 	net_restarted = 0;
 	net_dev_exists = 0;
 	net_try_count = 1;
@@ -403,9 +403,16 @@ int net_loop(enum proto_t protocol)
 	bootstage_mark_name(BOOTSTAGE_ID_ETH_START, "eth_start");
 	net_init();
 	if (eth_is_on_demand_init() || protocol != NETCONS) {
+
+		/* Support retry to avoid ethernet is not ready for RAM boot */
+		while (ret < 0 && retry < 3) {
+			if (retry > 0)
+				mdelay(3000);
 		eth_halt();
 		eth_set_current();
 		ret = eth_init();
+			retry++;
+		}
 		if (ret < 0) {
 			eth_halt();
 			return ret;

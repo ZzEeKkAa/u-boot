@@ -118,6 +118,9 @@
 #define BB_BANNER
 #endif
 #endif
+
+#include <asm/arch-qca-common/scm.h>
+
 #define SPECIAL_VAR_SYMBOL 03
 #define SUBSTED_VAR_SYMBOL 04
 #ifndef __U_BOOT__
@@ -974,6 +977,28 @@ static inline void setup_prompt_string(int promptmode, char **prompt_str)
 }
 #endif
 
+static const char *allow_command[] = {"is_sec_boot_enabled" , "fuseipq"};
+
+static int allow_command_compare(char *the_command)
+{
+	int i = 0,ret = 0;
+	int n = ARRAY_SIZE(allow_command);
+
+	if (strchr(the_command, ';')) {
+		return -1;
+	}
+	if (strchr(the_command, '&')) {
+		return -1;
+	}
+	for(i=0 ; i < n ; i++ ){
+		ret = memcmp(allow_command[i], the_command, strlen(allow_command[i]));
+		if(ret == 0){
+			return ret;
+		}
+	}
+	return ret;
+}
+
 static void get_user_input(struct in_str *i)
 {
 #ifndef __U_BOOT__
@@ -1000,6 +1025,7 @@ static void get_user_input(struct in_str *i)
 #else
 	int n;
 	static char the_command[CONFIG_SYS_CBSIZE + 1];
+	int is_sec = is_sec_boot_enabled();
 
 	bootretry_reset_cmd_timeout();
 	i->__promptme = 1;
@@ -1030,11 +1056,21 @@ static void get_user_input(struct in_str *i)
 	do_repeat = 0;
 	if (i->promptmode == 1) {
 		if (console_buffer[0] == '\n'&& flag_repeat == 0) {
-			strcpy(the_command,console_buffer);
+			if(is_sec && allow_command_compare(console_buffer)){
+				the_command[0] = '\n';
+				the_command[1] = '\0';
+			}else{
+				strcpy(the_command,console_buffer);
+			}
 		}
 		else {
 			if (console_buffer[0] != '\n') {
+			if(is_sec && allow_command_compare(console_buffer)){
+				the_command[0] = '\n';
+				the_command[1] = '\0';
+			}else{
 				strcpy(the_command,console_buffer);
+			}
 				flag_repeat = 1;
 			}
 			else {

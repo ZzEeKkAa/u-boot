@@ -16,6 +16,7 @@
 #include <stdio_dev.h>
 #include <exports.h>
 #include <environment.h>
+#include <asm/arch-qca-common/scm.h>
 
 DECLARE_GLOBAL_DATA_PTR;
 
@@ -872,6 +873,8 @@ int console_init_r(void)
 	struct list_head *list = stdio_get_list();
 	struct list_head *pos;
 	struct stdio_dev *dev;
+	int ret;
+	char buf;
 
 #ifdef CONFIG_SPLASH_SCREEN
 	/*
@@ -928,7 +931,18 @@ int console_init_r(void)
 	}
 
 	gd->flags |= GD_FLG_DEVINIT;	/* device initialization completed */
-
+	ret = qca_scm_call(SCM_SVC_FUSE, QFPROM_IS_AUTHENTICATE_CMD, &buf, sizeof(char));
+	/* If scm call failed, disable console by default */
+	if (ret || buf == 1) {
+		if (ret)
+			printf("scm call failed. ret = %d\n", ret);
+		printf("Console Disable\n");
+		setenv("stdin", "nulldev");
+		setenv("stdout", "nulldev");
+		setenv("stderr", "nulldev");
+	} else {
+		printf("Console Enable\n");
+	}
 #if 0
 	/* If nothing usable installed, use only the initial console */
 	if ((stdio_devices[stdin] == NULL) && (stdio_devices[stdout] == NULL))

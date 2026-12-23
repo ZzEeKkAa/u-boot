@@ -10,7 +10,6 @@
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  */
-
 /dts-v1/;
 #include "ipq807x-soc.dtsi"
 #include <dt-bindings/qcom/gpio-ipq807x.h>
@@ -22,42 +21,40 @@
 		console = "/serial@78B3000";
 		uart2 = "/serial@78B0000";
 		pci0 = "/pci@20000000";
-		pci1 = "/pci@10000000";
-		i2c0 = "/i2c@78b6000";
+		mmc = "/sdhci@07824000";
 	};
 	ess-switch {
-		switch_mac_mode = <0x0>;
-		switch_mac_mode1 = <0x2>;
-		switch_mac_mode2 = <0x7>;
-		aquantia_port = <4>;
-		aquantia_gpio = <44>;
-		sfp_port = <5>;
-		sfp_gpio = <59>;
-		port_phyinfo {
-			port@0 {
-				phy_address = <0>;
-				phy_type = <1>;
-			};
-			port@1 {
-				phy_address = <1>;
-				phy_type = <1>;
-			};
-			port@2 {
-				phy_address = <2>;
-				phy_type = <1>;
-			};
-			port@3 {
-				phy_address = <3>;
-				phy_type = <1>;
-			};
-			port@4 {
-				phy_address = <7>;
-				phy_type = <3>;
-			};
-			port@5 {
-				phy_address = <30>;
-				phy_type = <5>;
-			};
+		switch_mac_mode = <0x5>;
+		switch_mac_mode1 = <0xFF>;
+		switch_mac_mode2 = <0x2>;
+		aquantia_port = <5>;
+		aquantia_gpio = <43>;
+	};
+       buttons {
+               compatible = "buttons";
+               button_gpio {
+                       gpio1 {
+                               gpio = <42>;
+                               func = <2>;
+                               pull = <GPIO_PULL_UP>;
+                               drvstr = <GPIO_8MA>;
+                               oe = <GPIO_OE_ENABLE>;
+                       };
+                       gpio2 {
+                               gpio = <44>;
+                               func = <1>;
+                               pull = <GPIO_PULL_UP>;
+                               drvstr = <GPIO_8MA>;
+                               oe = <GPIO_OE_ENABLE>;
+                       };
+               };
+       };
+	button_event {
+		compatible = "button-event";
+		ramboot {
+			label = "ramboot";
+			gpio = <42>;
+			gpio_cnt = <1>;
 		};
 	};
 };

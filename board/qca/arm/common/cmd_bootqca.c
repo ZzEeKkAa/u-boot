@@ -39,6 +39,70 @@
 #define SECONDARY_PARTITION	2
 
 extern int qca_scm_part_info(void *cmd_buf, size_t cmd_len);
+extern int verify_image(const char *data, size_t size, const char *keyname);
+
+
+#include <aes.h>
+#include <u-boot/rsa.h>
+#define ENCRYPT_PWD "0000000000"
+#define MAGIC_NUM 0x00000000
+
+/* Reserve 512 bytes for secure header */
+struct secure_header {
+	uint32_t data_len;
+	uint8_t sig[RSA2048_BYTES];
+	uint32_t magic_num;
+	char reserve[248];
+};
+
+static int aes_cbc_256_decrypt(unsigned char *key, unsigned char *iv,
+						const void *cipher, size_t cipher_len,
+						void *data)
+{
+	unsigned char key_exp[AES256_EXPAND_KEY_LENGTH];
+	unsigned int aes_blocks, key_len = AES256_KEY_LENGTH;
+
+	memcpy(&key_exp[0], key, key_len);
+
+	/* First we expand the key. */
+	aes_expand_key((u8 *)key, key_len, key_exp);
+
+	/* Calculate the number of AES blocks to encrypt. */
+	aes_blocks = DIV_ROUND_UP(cipher_len, AES_BLOCK_LENGTH);
+
+	aes_cbc_decrypt_blocks(key_len, key_exp, (u8 *)iv,
+			       (u8 *)cipher, data, aes_blocks);
+
+	return 0;
+}
+
+static int kernel_decrypt(char *image_start, char *image_dest)
+{
+	/* Do decrypt for kernel */
+	int header_size = sizeof(struct secure_header);
+	char *pwd = ENCRYPT_PWD;
+	uint8_t key_buf[AES256_KEY_LENGTH] = {0};
+	uint8_t iv_buf[AES_BLOCK_LENGTH] = {0};
+	uint8_t hash[HASH_MAX_DIGEST_SIZE];
+	int hash_len;
+	struct secure_header *shdr = (struct secure_header*) image_start;
+
+	printf("Decrypting... ");
+	if (shdr->magic_num != MAGIC_NUM)
+	{
+		printf("Fail.\n");
+		return -1;
+	}
+
+	calculate_hash(pwd, strlen(pwd), "sha384", hash, &hash_len);
+	memcpy(key_buf, hash, AES256_KEY_LENGTH);
+	memcpy(iv_buf, hash+AES256_KEY_LENGTH, AES_BLOCK_LENGTH);
+	aes_cbc_256_decrypt(key_buf, iv_buf, image_start + header_size, shdr->data_len, image_dest);
+	printf("Done.\n");
+
+	return 0;
+}
+
 
 unsigned long __stack_chk_guard = 0x000a0dff;
 static int debug = 0;
@@ -51,6 +115,7 @@ extern qca_mmc mmc_host;
 
 #ifdef CONFIG_QCA_MMC
 static qca_mmc *host = &mmc_host;
+static int mfgboot = 0;
 #endif
 
 typedef struct {
@@ -561,7 +626,7 @@ static int do_boot_signedimg(cmd_tbl_t *cmdtp, int flag, int argc, char *const a
 			(sfi->rootfs.offset == 0xBAD0FF5E))) {
 		blk_dev = mmc_get_dev(host->dev_num);
 		if (smem_bootconfig_info() == 0) {
-			active_part = get_rootfs_active_partition();
+			active_part = get_kernel_active_partition();
 			if (active_part) {
 				ret = get_partition_info_efi_by_name(blk_dev,
 						"0:HLOS_1", &disk_info);
@@ -588,12 +653,21 @@ static int do_boot_signedimg(cmd_tbl_t *cmdtp, int flag, int argc, char *const a
 
 			request = img_info.img_load_addr - img_info.img_offset;
 #endif
+
 			snprintf(runcmd, sizeof(runcmd), "mmc read 0x%x 0x%X 0x%X",
-				 request,
+				 request - sizeof(struct secure_header),
 				 (uint)disk_info.start, (uint)disk_info.size);
 
 			if (run_command(runcmd, 0) != CMD_RET_SUCCESS)
 				return CMD_RET_FAILURE;
+
+			char *image_start = (char *) request - sizeof(struct secure_header);
+			ret = kernel_decrypt(image_start, (char *) request);
+			if (ret != 0)
+			{
+				printf("Invalid image.\n");
+				BUG();
+			}
 
 			kernel_img_info.kernel_load_size = disk_info.size * disk_info.blksz;
 		}
@@ -794,7 +868,7 @@ static int do_boot_unsignedimg(cmd_tbl_t *cmdtp, int flag, int argc, char *const
 		}
 		blk_dev = mmc_get_dev(host->dev_num);
 		if (smem_bootconfig_info() == 0) {
-			active_part = get_rootfs_active_partition();
+			active_part = get_kernel_active_partition();
 			if (active_part) {
 				ret = get_partition_info_efi_by_name(blk_dev,
 						"0:HLOS_1", &disk_info);
@@ -826,17 +900,56 @@ static int do_boot_unsignedimg(cmd_tbl_t *cmdtp, int flag, int argc, char *const
 		return CMD_RET_FAILURE;
 	}
 
+
+
+	char *image_start = (char *) CONFIG_SYS_LOAD_ADDR;
+	if (mfgboot) {
+		int valid = 0;
+		int len = 0;
+		char *header_start = (char *) (CONFIG_SYS_LOAD_ADDR + RSA2048_BYTES);
+		printf("Verifying... ");
+		ret = genimg_get_format((void *)header_start);
+		if (ret == IMAGE_FORMAT_FIT) {
+			len = fdt_totalsize(header_start);
+			if ((valid = verify_image(image_start, len + RSA2048_BYTES, "000000")) == 0) {
+				printf("pass\n");
+				image_start = header_start;
+			}
+			else {
+				printf("fail, clear flag\n");
+				setenv("00000000", NULL);
+				saveenv();
+				BUG();
+			}
+		} else {
+			printf("fail, clear flag\n");
+			printf("This is the invalid kernel\n");
+			setenv("00000000", NULL);
+			saveenv();
+			BUG();
+		}
+	}
+
 	dcache_enable();
 
 	setenv("mtdids", mtdids);
 
-	ret = genimg_get_format((void *)CONFIG_SYS_LOAD_ADDR);
+			ret = kernel_decrypt(image_start, image_start);
+			if ( ret!= 0 ){
+				printf("This is the unencrypted kernel\n");
+			}
+
+	ret = genimg_get_format((void *)image_start);
+
 	if (ret == IMAGE_FORMAT_FIT) {
-		ret = config_select(CONFIG_SYS_LOAD_ADDR,
+
+		ret = config_select((unsigned int)image_start,
 				    runcmd, sizeof(runcmd));
+#if defined(CONFIG_IMAGE_FORMAT_LEGACY)
 	} else if (ret == IMAGE_FORMAT_LEGACY) {
 		snprintf(runcmd, sizeof(runcmd),
 			 "bootm 0x%x\n", CONFIG_SYS_LOAD_ADDR);
+#endif
 	} else {
 		ret = genimg_get_format((void *)CONFIG_SYS_LOAD_ADDR +
 					sizeof(mbn_header_t));
@@ -851,10 +964,12 @@ static int do_boot_unsignedimg(cmd_tbl_t *cmdtp, int flag, int argc, char *const
 						img_info.img_offset),
 					    runcmd, sizeof(runcmd));
 #endif
+#if defined(CONFIG_IMAGE_FORMAT_LEGACY)
 		} else if (ret == IMAGE_FORMAT_LEGACY) {
 			snprintf(runcmd, sizeof(runcmd),
 				 "bootm 0x%x\n", (CONFIG_SYS_LOAD_ADDR +
 						  sizeof(mbn_header_t)));
+#endif
 		} else {
 			dcache_disable();
 			return CMD_RET_FAILURE;
@@ -879,6 +994,7 @@ static int do_bootipq(cmd_tbl_t *cmdtp, int flag, int argc, char *const argv[])
 {
 	int ret;
 	char buf = 0;
+	const char *mode = NULL;
 	/*
 	 * set fdt_high parameter so that u-boot will not load
 	 * dtb above CONFIG_IPQ40XX_FDT_HIGH region.
@@ -893,11 +1009,16 @@ static int do_bootipq(cmd_tbl_t *cmdtp, int flag, int argc, char *const argv[])
 #ifdef CONFIG_IPQ9574_EDMA
 	aquantia_phy_reset_init_done();
 #endif
-	/*
-	|| if atf is enable in env ,do_boot_signedimg is skip.
-	|| Note: This features currently support in ipq50XX.
-	*/
-	if (ret == 0 && buf == 1 && !is_atf_enabled()) {
+	mode = getenv("00000000");
+	if (mode != NULL)
+	{
+		if (!strncmp(mode, "000", 3))
+		{
+			buf = 0;
+			mfgboot = 1;
+		}
+	}
+	if (ret == 0 && buf == 1) {
 		ret = do_boot_signedimg(cmdtp, flag, argc, argv);
 	} else if (ret == 0 || ret == -EOPNOTSUPP) {
 		ret = do_boot_unsignedimg(cmdtp, flag, argc, argv);

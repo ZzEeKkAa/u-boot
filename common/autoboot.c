@@ -389,6 +389,20 @@ __weak void indicate_sdx_device(void) {}
 
 void autoboot_command(const char *s)
 {
+	int *pGPIO;
+
+	printf("<DBG> %s\n", __func__);
+
+	//GPIO 43
+	pGPIO = (int *) 0x0102B000;
+	*pGPIO = (int) 0x200;
+	pGPIO = (int *)0x0102B004;
+	*pGPIO = (int )0x3;
+	udelay(10000);
+	*pGPIO = (int )0x0;
+	udelay(10000);
+	*pGPIO = (int )0x3;
+
 	debug("### main_loop: bootcmd=\"%s\"\n", s ? s : "<UNDEFINED>");
 
 #ifdef CONFIG_QCA_APPSBL_DLOAD
@@ -428,6 +442,26 @@ void autoboot_command(const char *s)
 #if defined(CONFIG_AUTOBOOT_KEYED) && !defined(CONFIG_AUTOBOOT_KEYED_CTRLC)
 		int prev = disable_ctrlc(1);	/* disable Control C checking */
 #endif
+		const char *mode = NULL;
+		bool cnsMode = 0;
+
+		mode = getenv("00000000");
+		if (mode != NULL && !strncmp(mode, "000", 3)) {
+			cnsMode = 1;
+		}
+
+		if (cnsMode || !check_button_events("ramboot")) {
+			printf("Start ramboot...\n");
+			if (cnsMode) {
+				setenv("00000000", NULL);
+				saveenv();
+			}
+#ifdef CONFIG_IPQ_ETH_INIT_DEFER
+			puts("\nNet:   ");
+			eth_initialize();
+#endif
+			run_command_list("ramboot", -1, 0);
+		}
 
 		run_command_list(s, -1, 0);
 

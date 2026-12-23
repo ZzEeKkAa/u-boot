@@ -48,6 +48,7 @@ uchar ipq807x_def_enetaddr[6] = {0x00, 0x03, 0x7F, 0xBA, 0xDB, 0xAD};
 phy_info_t *phy_info[PHY_MAX] = {0};
 int sgmii_mode[2] = {0};
 
+extern void aquantia_phy_restart_autoneg(u32 phy_id);
 extern void qca8075_ess_reset(void);
 extern void psgmii_self_test(void);
 extern void clear_self_test_config(void);
@@ -229,8 +230,10 @@ uint32_t ipq807x_edma_clean_tx(struct ipq807x_edma_hw *ehw,
 		skb = (uchar *)txcmpl_desc->buffer_addr;
 
 		if (unlikely(!skb)) {
+#if 0
 			pr_debug("Invalid skb: cons_idx:%u prod_idx:%u status %x\n",
 				cons_idx, prod_idx, txcmpl->status);
+#endif
 		}
 
 		if (++cons_idx == txcmpl_ring->count)
@@ -1120,8 +1123,12 @@ static int ipq807x_eth_init(struct eth_device *eth_dev, bd_t *this)
 			}
 		}
 		ipq807x_speed_clock_set(i, speed_clock1, speed_clock2);
-		if (i == aquantia_port)
+		if (i == aquantia_port){
 			ipq807x_uxsgmii_speed_set(i, mac_speed, duplex, status);
+			#ifdef CONFIG_QCA_AQUANTIA_PHY
+			aquantia_phy_restart_autoneg(AQU_PHY_ADDR);
+			#endif
+		}
 		else if (i == sfp_port)
 			ipq807x_10g_r_speed_set(i, status);
 		else
@@ -1668,7 +1675,7 @@ int ipq807x_edma_hw_init(struct ipq807x_edma_hw *ehw)
 	data = 0;
 	data |= (desc_index & 0xF);
 	ipq807x_edma_reg_write(IPQ807X_EDMA_QID2RID_TABLE_MEM(0), data);
-	pr_debug("Configure QID2RID reg:0x%x to 0x%x\n", reg, data);
+	//pr_debug("Configure QID2RID reg:0x%x to 0x%x\n", reg, data);
 
 	/*
 	 * Configure Tx/Rx queue threshold parameters
@@ -1916,8 +1923,10 @@ int ipq807x_edma_init(void *edma_board_cfg)
 				case AQUANTIA_PHY_112:
 				case AQUANTIA_PHY_111B0:
 				case AQUANTIA_PHY_112C:
-					ipq_board_fw_download(phy_addr);
+				case AQUANTIA_PHY_113C_B0:
+				case AQUANTIA_PHY_113C_B1:
 					ipq_qca_aquantia_phy_init(&ipq807x_edma_dev[i]->ops[phy_id], phy_addr);
+					aquantia_phy_restart_autoneg(phy_addr);
 					break;
 #endif
 				default:
